@@ -51,7 +51,8 @@
       const p = await invoke('settings_set', { patch });
       return { ...withTheme(p), themes: window.MCThemes.THEMES, groups: window.MCThemes.GROUPS, error: p.error || null };
     },
-    dataAction: (name) => invoke('data_action', { name })
+    dataAction: (name) => invoke('data_action', { name }),
+    ready: () => invoke('window_ready')
   };
 
   // Arrastrar la cerca por la barra y cambiar tamaño desde la esquina

@@ -42,6 +42,7 @@ pub struct AppState {
     icons: Mutex<HashMap<String, Option<String>>>,
     pub(crate) all_hidden: AtomicBool,
     fs: Mutex<HashMap<String, FState>>,
+    pub(crate) ready: Mutex<std::collections::HashSet<String>>,
 }
 
 impl AppState {
@@ -298,9 +299,11 @@ fn create_fence_window(app: &AppHandle, f: &store::Fence, keep_on_top: bool) {
         .skip_taskbar(true)
         .always_on_top(f.pinned || keep_on_top)
         .focused(false)
+        .visible(false)
         .build();
     match built {
         Ok(win) => {
+            show_when_ready(app, &name);
             let app2 = app.clone();
             let id = f.id.clone();
             win.on_window_event(move |ev| {
@@ -311,6 +314,36 @@ fn create_fence_window(app: &AppHandle, f: &store::Fence, keep_on_top: bool) {
         }
         Err(e) => eprintln!("No se pudo crear la cerca {}: {e}", f.id),
     }
+}
+
+/// Muestra la ventana cuando la interfaz avisa que ya está dibujada; si no avisa, la muestra igualmente a los 3 s.
+fn show_when_ready(app: &AppHandle, name: &str) {
+    let (app, name) = (app.clone(), name.to_string());
+    bg(move || {
+        std::thread::sleep(Duration::from_millis(3000));
+        let st = app.state::<AppState>();
+        let first = st.ready.lock().unwrap().insert(name.clone());
+        if first && !(name.starts_with("fence-") && st.all_hidden.load(Ordering::SeqCst)) {
+            if let Some(w) = app.get_webview_window(&name) {
+                let _ = w.show();
+            }
+        }
+    });
+}
+
+#[tauri::command]
+fn window_ready(app: AppHandle, state: State<AppState>, window: WebviewWindow) {
+    let name = window.label().to_string();
+    state.ready.lock().unwrap().insert(name.clone());
+    if name.starts_with("fence-") {
+        if !state.all_hidden.load(Ordering::SeqCst) {
+            let _ = window.show();
+        }
+    } else {
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+    let _ = app;
 }
 
 fn toggle_all(app: &AppHandle) {
@@ -536,7 +569,11 @@ fn open_settings(app: &AppHandle) {
         .inner_size(580.0, 740.0)
         .min_inner_size(480.0, 520.0)
         .center()
+        .visible(false)
         .build();
+    if built.is_ok() {
+        show_when_ready(app, "settings");
+    }
     if let Err(e) = built {
         eprintln!("No se pudo abrir la configuración: {e}");
     }
@@ -1218,7 +1255,29 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
 }
 
 pub fn run() {
-    tauri::Builder::default()
+    std::panic::set_hook(Box::new(|info| {
+        if let Ok(a) = std::env::var("APPDATA") {
+            let dir = PathBuf::from(a).join("mis-cercas");
+            let _ = std::fs::create_dir_all(&dir);
+            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("error.log")) {
+                use std::io::Write;
+                let _ = writeln!(f, "{info}");
+            }
+        }
+    }));
+    let builder = tauri::Builder::default();
+    #[cfg(windows)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        // una segunda ejecución no abre otra copia: solo muestra las cercas
+        let app = app.clone();
+        bg(move || {
+            if app.state::<AppState>().all_hidden.load(Ordering::SeqCst) {
+                toggle_all(&app);
+            }
+            open_settings(&app);
+        });
+    }));
+    builder
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _shortcut, event| {
@@ -1259,6 +1318,7 @@ pub fn run() {
                 icons: Mutex::new(HashMap::new()),
                 all_hidden: AtomicBool::new(false),
                 fs: Mutex::new(HashMap::new()),
+                ready: Mutex::new(Default::default()),
             });
             for f in &fences {
                 create_fence_window(&handle, f, keep);
@@ -1284,7 +1344,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            state_get, settings_get, settings_set, fence_patch, items_info, icon_get, item_open, item_add, portal_list,
+            state_get, window_ready, settings_get, settings_set, fence_patch, items_info, icon_get, item_open, item_add, portal_list,
             app_action, data_action, fence_menu, item_menu, item_transfer, item_release
         ])
         .build(tauri::generate_context!())

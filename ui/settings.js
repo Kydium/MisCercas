@@ -185,5 +185,8 @@
     paint();
   });
 
-  api.settingsGet().then((p) => { P = p; buildThemes(); paint(); });
+  api.settingsGet().then((p) => {
+    P = p; buildThemes(); paint();
+    requestAnimationFrame(() => requestAnimationFrame(() => api.ready()));
+  });
 })();

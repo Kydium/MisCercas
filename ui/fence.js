@@ -81,7 +81,11 @@
     root.style.setProperty('--icon', `${s.iconSize}px`);
     fenceEl.classList.toggle('nolabels', !s.showLabels);
     root.classList.toggle('collapsed', !!S.collapsed);
-    root.classList.add('ready');
+    if (!root.classList.contains('ready')) {
+      root.classList.add('ready');
+      // la ventana se muestra solo cuando ya está dibujada (sin destello blanco)
+      requestAnimationFrame(() => requestAnimationFrame(() => api.ready()));
+    }
   }
 
   function renderHeader() {

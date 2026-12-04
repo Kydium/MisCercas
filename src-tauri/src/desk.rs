@@ -396,7 +396,7 @@ pub mod guard {
                     for w in crate::fence_windows(&app) {
                         if let Some(h) = raw(&w) {
                             unsafe {
-                                if IsIconic(h).as_bool() || !IsWindowVisible(h).as_bool() {
+                                if IsIconic(h).as_bool() || (!IsWindowVisible(h).as_bool() && app.state::<crate::AppState>().ready.lock().unwrap().contains(w.label())) {
                                     log(&app, format!("rescate {}", w.label()));
                                     let _ = ShowWindow(h, SW_SHOWNOACTIVATE);
                                     let _ = SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, FLAGS);
