@@ -299,7 +299,10 @@ fn create_fence_window(app: &AppHandle, f: &store::Fence, keep_on_top: bool) {
         .skip_taskbar(true)
         .always_on_top(f.pinned || keep_on_top)
         .focused(false)
-        .visible(false)
+        // Visible desde el principio y con fondo transparente: si se crea oculta, Windows no registra bien
+        // la zona de soltar archivos (arrastrar desde el Escritorio quedaba «prohibido»).
+        .visible(!app.state::<AppState>().all_hidden.load(Ordering::SeqCst))
+        .background_color(tauri::window::Color(0, 0, 0, 0))
         .build();
     match built {
         Ok(win) => {
