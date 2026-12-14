@@ -1058,7 +1058,11 @@ fn item_add(app: AppHandle, state: State<AppState>, id: String, paths: Vec<Strin
     };
     if added > 0 {
         let mut d = state.data.lock().unwrap();
-        desk::adopt(&mut d, state.desktop.clone(), &state.store, Some(&id));
+        let moved = desk::adopt(&mut d, state.desktop.clone(), &state.store, Some(&id));
+        drop(d);
+        log_item(&app, &format!("add {id}: {added} nuevos, movidos a Mis Cercas: {}", !moved.is_empty()));
+    } else {
+        log_item(&app, "add: nada nuevo (repetido, portal o vacío)");
     }
     if added > 0 {
         state.touch();
@@ -1183,23 +1187,40 @@ fn item_transfer() -> bool {
 #[tauri::command]
 fn item_release(app: AppHandle, id: String, args: Option<Value>) -> Option<String> {
     let path = args.as_ref()?.get("path")?.as_str()?.to_string();
-    let cur = app.cursor_position().ok()?;
-    let mut target: Option<String> = None;
-    for w in fence_windows(&app) {
-        if !w.is_visible().unwrap_or(false) {
-            continue;
+    let cur = match app.cursor_position() {
+        Ok(c) => Some(c),
+        Err(e) => {
+            log_item(&app, &format!("release: sin posicion del cursor ({e})"));
+            None
         }
-        let (Ok(p), Ok(s)) = (w.outer_position(), w.outer_size()) else { continue };
-        if cur.x >= p.x as f64 && cur.x < (p.x + s.width as i32) as f64 && cur.y >= p.y as f64 && cur.y < (p.y + s.height as i32) as f64 {
+    };
+    let mut target: Option<String> = None;
+    if let Some(cur) = cur {
+        for w in fence_windows(&app) {
             let wid = id_of(w.label());
-            if wid == id {
-                return None;
+            // El JS ya comprobó que se soltó fuera de su propia ventana: se ignora (evita bloqueos por DPI o bordes).
+            if wid == id || !w.is_visible().unwrap_or(false) {
+                continue;
             }
-            target = Some(wid);
-            break;
+            let (Ok(p), Ok(s)) = (w.outer_position(), w.outer_size()) else { continue };
+            if cur.x >= p.x as f64 && cur.x < (p.x + s.width as i32) as f64 && cur.y >= p.y as f64 && cur.y < (p.y + s.height as i32) as f64 {
+                target = Some(wid);
+                break;
+            }
         }
     }
-    move_item(&app, &id, target.as_deref(), &path)
+    let r = move_item(&app, &id, target.as_deref(), &path);
+    log_item(&app, &format!("release {path} -> {target:?} = {r:?}"));
+    r
+}
+
+fn log_item(app: &AppHandle, msg: &str) {
+    let st = app.state::<AppState>();
+    let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(st.dir.join("items.log")) {
+        use std::io::Write;
+        let _ = writeln!(f, "[{t}] {msg}");
+    }
 }
 
 /* ---------- arranque ---------- */
