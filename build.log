@@ -1,0 +1,25 @@
+        Info Looking up installed tauri packages to check mismatched versions...
+[1m[92m    Updating[0m crates.io index
+[1m[92m   Compiling[0m mis-cercas v3.0.0 (D:\a\MisCercas\MisCercas\src-tauri)
+[1m[93mwarning[0m[1m[97m: function `is_hidden` is never used[0m
+  [1m[96m--> [0msrc\desk.rs:40:12
+   [1m[96m|[0m
+[1m[96m40[0m [1m[96m|[0m     pub fn is_hidden(p: &str) -> bool {
+   [1m[96m|[0m            [1m[93m^^^^^^^^^[0m
+   [1m[96m|[0m
+   [1m[96m= [0m[1m[97mnote[0m: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+[1m[93mwarning[0m: `mis-cercas` (lib) generated 1 warning
+[1m[92m    Finished[0m `release` profile [optimized] target(s) in 1m 34s
+       Built application at: D:\a\MisCercas\MisCercas\src-tauri\target\release\mis-cercas.exe
+        Info Patching D:\a\MisCercas\MisCercas\src-tauri\target\release\mis-cercas.exe with bundle type information: nsis
+ Downloading https://github.com/tauri-apps/binary-releases/releases/download/nsis-3.13/nsis-3.13.zip
+        Info validating hash
+        Info extracting NSIS
+ Downloading https://github.com/tauri-apps/nsis-tauri-utils/releases/download/nsis_tauri_utils-v0.6.1/nsis_tauri_utils.zip
+        Info validating hash
+        Info Target: x64
+     Running makensis to produce D:\a\MisCercas\MisCercas\src-tauri\target\release\bundle\nsis\Mis Cercas_3.0.0_x64-setup.exe
+    Finished 1 bundle at:
+        D:\a\MisCercas\MisCercas\src-tauri\target\release\bundle\nsis\Mis Cercas_3.0.0_x64-setup.exe (1.35 MiB)
+
