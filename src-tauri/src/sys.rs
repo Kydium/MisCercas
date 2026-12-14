@@ -17,6 +17,15 @@ pub fn pick_folder() -> Option<PathBuf> {
 }
 
 #[cfg(windows)]
+pub fn pick_files() -> Option<Vec<PathBuf>> {
+    rfd::FileDialog::new().set_title("Agregar a la cerca").pick_files()
+}
+#[cfg(not(windows))]
+pub fn pick_files() -> Option<Vec<PathBuf>> {
+    None
+}
+
+#[cfg(windows)]
 pub fn save_json(name: &str) -> Option<PathBuf> {
     rfd::FileDialog::new().set_title("Exportar configuración").set_file_name(name).add_filter("Configuración (JSON)", &["json"]).save_file()
 }

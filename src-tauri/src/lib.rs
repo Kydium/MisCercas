@@ -725,6 +725,7 @@ fn build_fence_menu(app: &AppHandle, f: &store::Fence, snap: bool) -> Menu<Wry> 
         t.push(item(app, mid(id, "unportal", ""), "Quitar portal (volver a cerca normal)", true));
     } else {
         t.push(sub(app, "Ordenar por", FENCE_SORTS.iter().map(|(k, n)| radio(k, n, f.sort == *k, "sort")).collect()));
+        t.push(item(app, mid(id, "addfiles", ""), "Agregar programas o archivos…", true));
         t.push(item(app, mid(id, "openstore", ""), "Abrir la carpeta de esta cerca", true));
         t.push(item(app, mid(id, "toportal", ""), "Convertir en portal de carpeta…", true));
         t.push(item(app, mid(id, "vaciar", ""), "Vaciar cerca", !f.items.is_empty()));
@@ -803,6 +804,12 @@ fn fence_action(app: &AppHandle, id: &str, action: &str, arg: &str) {
                 let _ = w.set_focus();
             }
             let _ = app.emit("rename-title", json!({ "id": id }));
+        }
+        "addfiles" => {
+            if let Some(list) = sys::pick_files() {
+                let paths = list.iter().map(|p| p.to_string_lossy().to_string()).collect();
+                add_paths(app, id.to_string(), paths, None);
+            }
         }
         "roll" => {
             patch_fence(app, id, &json!({ "rolled": toggle_of(&f, "rolled") }), true);
@@ -1038,7 +1045,13 @@ fn portal_list(state: State<AppState>, id: String) -> Value {
 }
 
 #[tauri::command]
-fn item_add(app: AppHandle, state: State<AppState>, id: String, paths: Vec<String>, index: Option<usize>) -> usize {
+fn item_add(app: AppHandle, id: String, paths: Vec<String>, index: Option<usize>) -> usize {
+    add_paths(&app, id, paths, index)
+}
+
+fn add_paths(app: &AppHandle, id: String, paths: Vec<String>, index: Option<usize>) -> usize {
+    let state = app.state::<AppState>();
+    log_item(app, &format!("add: {} ruta(s) hacia {id}", paths.len()));
     let added = {
         let mut d = state.data.lock().unwrap();
         let Some(f) = d.fences.iter_mut().find(|f| f.id == id) else { return 0 };
@@ -1060,9 +1073,9 @@ fn item_add(app: AppHandle, state: State<AppState>, id: String, paths: Vec<Strin
         let mut d = state.data.lock().unwrap();
         let moved = desk::adopt(&mut d, state.desktop.clone(), &state.store, Some(&id));
         drop(d);
-        log_item(&app, &format!("add {id}: {added} nuevos, movidos a Mis Cercas: {}", !moved.is_empty()));
+        log_item(app, &format!("add {id}: {added} nuevos, movidos a Mis Cercas: {}", !moved.is_empty()));
     } else {
-        log_item(&app, "add: nada nuevo (repetido, portal o vacío)");
+        log_item(app, "add: nada nuevo (repetido, portal o vacío)");
     }
     if added > 0 {
         state.touch();
@@ -1345,6 +1358,7 @@ pub fn run() {
                 create_fence_window(&handle, f, keep);
             }
             build_tray(&handle)?;
+            log_item(&handle, &format!("inicio v{}", env!("CARGO_PKG_VERSION")));
             desk::guard::start(handle.clone());
             if let Err(e) = handle.global_shortcut().register(hotkey.as_str()) {
                 eprintln!("No se pudo registrar el atajo {hotkey}: {e}");
